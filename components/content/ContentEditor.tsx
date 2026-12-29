@@ -114,6 +114,8 @@ export function ContentEditor({
     status: content?.status || "PENDING",
     is_premium: Boolean(content?.is_premium),
     is_available_offline: Boolean(content?.is_available_offline),
+    price_xaf: content?.price_xaf ?? 0,
+    chariow_product_id: content?.chariow_product_id ?? "",
     difficulty_level: content?.difficulty_level || "",
     estimated_duration_minutes:
       content?.estimated_duration_minutes
@@ -315,6 +317,20 @@ export function ContentEditor({
       return;
     }
 
+    if (form.content_type === "LIVRE") {
+      const price = Number(form.price_xaf);
+    
+      if (!Number.isInteger(price) || price < 0) {
+        setError("Le prix du livre doit être un nombre entier positif ou nul.");
+        return;
+      }
+    
+      if (price > 0 && !form.chariow_product_id.trim()) {
+        setError("Le Chariow Product ID est obligatoire pour un livre payant.");
+        return;
+      }
+    }
+
     setSaving(true);
 
     try {
@@ -360,6 +376,15 @@ export function ContentEditor({
         status: isAdminRole(user) ? form.status : "PENDING",
         is_premium: form.is_premium,
         is_available_offline: form.is_available_offline,
+        price_xaf:
+          form.content_type === "LIVRE"
+            ? Number(form.price_xaf)
+            : 0,
+        
+        chariow_product_id:
+          form.content_type === "LIVRE" && Number(form.price_xaf) > 0
+            ? form.chariow_product_id.trim()
+            : null,
         version: content?.version || 1,
         difficulty_level: form.difficulty_level || null,
         estimated_duration_minutes:
@@ -498,6 +523,48 @@ export function ContentEditor({
             <option value="EXTERNAL">Lien externe</option>
           </select>
         </Field>
+
+        {form.content_type === "LIVRE" && (
+  <>
+    <Field label="Prix du livre (FCFA)">
+      <input
+        type="number"
+        min="0"
+        step="1"
+        value={form.price_xaf}
+        onChange={(event) =>
+          setForm((current) => ({
+            ...current,
+            price_xaf: Number(event.target.value),
+          }))
+        }
+        className={inputClass}
+        placeholder="0 pour un livre gratuit"
+      />
+    </Field>
+
+    {Number(form.price_xaf) > 0 && (
+              <Field label="Chariow Product ID (obligatoire)">
+                <input
+                  type="text"
+                  value={form.chariow_product_id}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      chariow_product_id: event.target.value.trim(),
+                    }))
+                  }
+                  className={inputClass}
+                  placeholder="Exemple : prd_oak61rxd"
+                  required
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  Saisis l'identifiant du produit créé dans ta boutique Chariow.
+                </p>
+              </Field>
+            )}
+          </>
+        )}
 
         <Field label={t("common.level")}>
           <div className="max-h-48 space-y-2 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4">
