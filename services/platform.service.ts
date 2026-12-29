@@ -582,16 +582,23 @@ export const platformService = {
      * Crée une commande d'abonnement Premium
      * et récupère l'URL de paiement Chariow.
      */
-    createChariowSubscription: (payload: {
-      plan_id: UUID;
-    }) =>
-      apiFetch<ChariowCheckoutResponse>(
-        ENDPOINTS.payments.chariow.subscriptionCheckout,
-        {
-          method: "POST",
-          body: payload,
-        }
-      ),
+    createChariowSubscription: (payload: { plan_id: UUID }) =>
+      apiFetch<{
+        provider: "CHARIOW";
+        checkout_mode: "SNAP";
+        order_id: UUID;
+        external_reference: string;
+        checkout_url: string;
+        snap_product_id: string;
+        status: string;
+        amount_xaf: number;
+        currency: string;
+        order_type: "SUBSCRIPTION";
+        duration_days: number;
+      }>(ENDPOINTS.payments.chariowSubscriptions, {
+        method: "POST",
+        body: payload,
+      }),
 
     /**
      * Crée une commande d'achat de livre.
