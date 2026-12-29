@@ -418,197 +418,227 @@ export function PublicCoursesPage() {
 }
 
 export function PublicPremiumPage() {
-  const WHATSAPP_NUMBER = "237640718108";
   const { user, loading: userLoading } = useCurrentUser();
   const { language } = useI18n(user || undefined);
   const copy = premiumPageCopy(language);
-  const [paymentPlan, setPaymentPlan] = useState<PremiumPlanCard | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<"MTN" | "ORANGE">("MTN");
-  const [isMobile, setIsMobile] = useState(false);
+
   const [drawerOpen, setDrawerOpen] = useState(false);
-  
-  useEffect(() => {
-      if (typeof window === "undefined") return;
-  
-      const ua = navigator.userAgent.toLowerCase();
-  
-      setIsMobile(
-          /android|iphone|ipad|ipod/.test(ua)
-      );
-  }, []);
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutPlanId, setCheckoutPlanId] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
   const premiumLoader = useMemo(
     () => async () => {
       const plans = await platformService.payments.plans().catch(() => []);
-      if (!user) return { plans, subscription: null };
-      const subscription = await platformService.payments.subscription().catch(() => null);
-      return { plans, subscription };
+
+      if (!user) {
+        return {
+          plans,
+          subscription: null,
+        };
+      }
+
+      const subscription = await platformService.payments
+        .subscription()
+        .catch(() => null);
+
+      return {
+        plans,
+        subscription,
+      };
     },
     [user]
   );
-  const whatsappLink = useMemo(() => {
-    if (!paymentPlan) return "#";
-  
-    const text = `
-      Bonjour Gansekou,
-      
-      Je souhaite souscrire à :
-      
-      📚 ${paymentPlan.name}
-      
-      💳 Moyen de paiement :
-      ${paymentMethod === "MTN"
-          ? "MTN Mobile Money"
-          : "Orange Money"}
-      
-      💰 ${formatPrice(paymentPlan, copy)}
-      
-      Merci.
-      `;
-  
-    const encoded = encodeURIComponent(text);
-  
-    if (isMobile) {
-      return `https://wa.me/${WHATSAPP_NUMBER}?text=${encoded}`;
-    }
-  
-    return `https://web.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encoded}`;
-  }, [
-  paymentPlan,
-  paymentMethod,
-  copy,
-  isMobile
-  ]);
-  const { data } = useAsyncData(premiumLoader);
+
+  const { data, loading: plansLoading } = useAsyncData(premiumLoader);
+
   const currentPlan = getCurrentPremiumPlan(
     data?.subscription || null,
     data?.plans || []
   );
+
   const cards = buildPremiumPlanCards({
     plans: data?.plans || [],
     currentPlan,
     isAuthenticated: Boolean(user),
     copy,
   });
+
   const subscription = data?.subscription?.subscription || null;
   const comparisonRows = premiumComparisonRows(copy);
+
   const reassuranceItems = [
-    { title: copy.reassuranceLearnTitle, body: copy.reassuranceLearnBody, icon: Download },
-    { title: copy.reassuranceTimeTitle, body: copy.reassuranceTimeBody, icon: Sparkles },
-    { title: copy.reassuranceExamTitle, body: copy.reassuranceExamBody, icon: Trophy },
+    {
+      title: copy.reassuranceLearnTitle,
+      body: copy.reassuranceLearnBody,
+      icon: Download,
+    },
+    {
+      title: copy.reassuranceTimeTitle,
+      body: copy.reassuranceTimeBody,
+      icon: Sparkles,
+    },
+    {
+      title: copy.reassuranceExamTitle,
+      body: copy.reassuranceExamBody,
+      icon: Trophy,
+    },
   ];
+
   const paymentTrustItems = [
     copy.paymentSecure,
     copy.paymentImmediate,
-    copy.paymentMtn,
-    copy.paymentOrange,
     copy.paymentNoCommitment,
     copy.paymentSimpleRenewal,
   ];
 
+  /**
+   * Initialise le paiement auprès du Backend GANSEKOU.
+   *
+   * Le Backend :
+   * - vérifie le plan ;
+   * - récupère le produit Chariow associé ;
+   * - crée la commande ;
+   * - demande à Chariow de générer le lien de paiement.
+   *
+   * Le Web ne communique jamais directement avec l'API Chariow.
+   */
+  async function startPremiumCheckout(plan: PremiumPlanCard) {
+    if (!user) {
+      window.location.assign("/login");
+      return;
+    }
+
+    if (!plan.sourcePlan?.id) {
+      setCheckoutError(copy.planUnavailable);
+      return;
+    }
+
+    if (checkoutLoading) {
+      return;
+    }
+
+    setCheckoutLoading(true);
+    setCheckoutPlanId(plan.sourcePlan.id);
+    setCheckoutError(null);
+
+    try {
+      const result =
+        await platformService.payments.createChariowSubscription({
+          plan_id: plan.sourcePlan.id,
+        });
+
+      if (!result?.checkout_url) {
+        throw new Error(
+          language === "EN"
+            ? "Chariow did not return a valid payment link."
+            : "Chariow n'a pas retourné un lien de paiement valide."
+        );
+      }
+
+      // Le paiement se déroule sur la page sécurisée Chariow.
+      window.location.assign(result.checkout_url);
+    } catch (error) {
+      console.error("[CHARIOW] Subscription checkout error:", error);
+
+      setCheckoutError(
+        error instanceof Error
+          ? error.message
+          : language === "EN"
+            ? "Unable to initialize payment. Please try again."
+            : "Impossible d'initialiser le paiement. Veuillez réessayer."
+      );
+
+      setCheckoutLoading(false);
+      setCheckoutPlanId(null);
+    }
+  }
 
   return (
     <main className="premium-page min-h-screen bg-[#f8fafc] text-[#071d3a]">
       <PublicHeader
-          userName={user ? `${user.prenom} ${user.nom}` : undefined}
-          drawerOpen={drawerOpen}
-          onOpenDrawer={() => setDrawerOpen(true)}
+        userName={user ? `${user.prenom} ${user.nom}` : undefined}
+        drawerOpen={drawerOpen}
+        onOpenDrawer={() => setDrawerOpen(true)}
       />
-      
-      <PublicMobileDrawer
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-      />
-      <section className="relative overflow-hidden bg-[#071d3a]">
 
+      <PublicMobileDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+      />
+
+      {/* HERO */}
+      <section className="relative overflow-hidden bg-[#071d3a]">
         <div className="absolute -left-40 top-20 h-96 w-96 rounded-full bg-[#0f5f3a]/30 blur-3xl" />
         <div className="absolute -right-32 top-0 h-96 w-96 rounded-full bg-[#f6c445]/15 blur-3xl" />
         <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#f6c445]/10 to-transparent" />
-      
+
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 text-white lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:py-24">
-      
           <div>
-      
             <span className="inline-flex items-center rounded-full bg-[#f6c445]/20 px-4 py-2 text-sm font-black uppercase tracking-[0.18em] text-[#f6c445]">
               {copy.heroEyebrow}
             </span>
-      
+
             <h1 className="mt-8 max-w-4xl text-5xl font-black leading-tight md:text-7xl">
               {copy.heroTitle}
             </h1>
-      
+
             <p className="mt-8 max-w-2xl text-xl leading-9 text-white/80">
               {copy.heroSubtitle}
             </p>
-      
+
             <p className="mt-5 max-w-2xl text-base leading-8 text-white/60">
               {copy.heroBody}
             </p>
-      
+
             <div className="mt-10 flex flex-wrap gap-4">
-      
-              <a
-                href="#plans"
-                className="ds-button-premium"
-              >
+              <a href="#plans" className="ds-button-premium">
                 {copy.heroPrimaryCta}
               </a>
-      
+
               <a
                 href="#comparison"
                 className="inline-flex items-center justify-center rounded-full border border-white/20 px-6 py-3 font-black text-white transition hover:bg-white/10"
               >
                 {copy.heroSecondaryCta}
               </a>
-      
             </div>
-      
           </div>
-      
+
           <div className="relative">
-      
             <div className="absolute -inset-3 rounded-[2rem] bg-[#f6c445]/10 blur-2xl" />
-      
-            <div className="relative rounded-[2rem] border border-white/10 bg-white/10 p-8 backdrop-blur-xl shadow-2xl">
-      
+
+            <div className="relative rounded-[2rem] border border-white/10 bg-white/10 p-8 shadow-2xl backdrop-blur-xl">
               <p className="text-sm font-black uppercase tracking-[0.18em] text-[#f6c445]">
                 {copy.heroCardEyebrow}
               </p>
-      
+
               <div className="mt-8 space-y-4">
-      
                 {[
                   copy.heroWinCourses,
                   copy.heroWinOffline,
                   copy.heroWinPremium,
                   copy.heroWinProgress,
                 ].map((item) => (
-      
                   <div
                     key={item}
                     className="flex items-start gap-4 rounded-2xl bg-white/10 p-4 transition hover:bg-white/15"
                   >
-      
                     <div className="mt-1 flex h-10 w-10 items-center justify-center rounded-full bg-[#f6c445]">
-      
                       <CheckCircle2
                         size={20}
                         className="text-[#071d3a]"
                       />
-      
                     </div>
-      
+
                     <span className="font-bold leading-6 text-white">
                       {item}
                     </span>
-      
                   </div>
-      
                 ))}
-      
               </div>
-      
+
               <div className="mt-8 grid grid-cols-3 gap-4 border-t border-white/10 pt-6">
-      
                 <div className="text-center">
                   <p className="text-3xl font-black text-[#f6c445]">
                     1000+
@@ -617,7 +647,7 @@ export function PublicPremiumPage() {
                     Cours
                   </p>
                 </div>
-      
+
                 <div className="text-center">
                   <p className="text-3xl font-black text-[#f6c445]">
                     500+
@@ -626,7 +656,7 @@ export function PublicPremiumPage() {
                     Quiz
                   </p>
                 </div>
-      
+
                 <div className="text-center">
                   <p className="text-3xl font-black text-[#f6c445]">
                     IA
@@ -635,36 +665,59 @@ export function PublicPremiumPage() {
                     Kouma
                   </p>
                 </div>
-      
               </div>
-      
             </div>
-      
           </div>
-      
         </div>
-      
       </section>
+
+      {/* ABONNEMENT ACTUEL */}
       <section className="mx-auto max-w-7xl px-5 py-10">
-        {!userLoading && user ? (
+        {!userLoading && user && (
           <div className="rounded-[1.5rem] border border-[#f6c445]/50 bg-white p-5 shadow-xl shadow-[#071d3a]/5 md:flex md:items-center md:justify-between">
             <div>
-              <p className="text-sm font-black uppercase tracking-[0.18em] text-[#b88a00]">{copy.currentSubscription}</p>
+              <p className="text-sm font-black uppercase tracking-[0.18em] text-[#b88a00]">
+                {copy.currentSubscription}
+              </p>
+
               <div className="mt-3 flex flex-wrap items-center gap-3">
-                <h2 className="text-2xl font-black">{planDisplayName(currentPlan, language)}</h2>
-                {currentPlan !== "DECOUVERTE" ? (
-                  <span className="rounded-full bg-[#f6c445] px-3 py-1 text-xs font-black">{copy.currentPlan}</span>
-                ) : null}
+                <h2 className="text-2xl font-black">
+                  {planDisplayName(currentPlan, language)}
+                </h2>
+
+                {currentPlan !== "DECOUVERTE" && (
+                  <span className="rounded-full bg-[#f6c445] px-3 py-1 text-xs font-black">
+                    {copy.currentPlan}
+                  </span>
+                )}
               </div>
+
               <div className="mt-4 grid gap-2 text-sm font-bold text-slate-600 sm:grid-cols-3">
-                <span>{copy.status}: {subscription?.status || copy.freeStatus}</span>
-                <span>{copy.expiresAt}: {formatPremiumDate(subscription?.expires_at, language)}</span>
-                <span>{copy.renewsAt}: {subscription?.auto_renew ? formatPremiumDate(subscription.expires_at, language) : copy.noRenewal}</span>
+                <span>
+                  {copy.status}: {subscription?.status || copy.freeStatus}
+                </span>
+
+                <span>
+                  {copy.expiresAt}:{" "}
+                  {formatPremiumDate(subscription?.expires_at, language)}
+                </span>
+
+                <span>
+                  {copy.renewsAt}:{" "}
+                  {subscription?.auto_renew
+                    ? formatPremiumDate(subscription.expires_at, language)
+                    : copy.noRenewal}
+                </span>
               </div>
-              {currentPlan !== "DECOUVERTE" ? (
-                <p className="mt-3 text-sm font-black text-[#071d3a]">{copy.nextDue}: {formatPremiumDate(subscription?.expires_at, language)}</p>
-              ) : null}
+
+              {currentPlan !== "DECOUVERTE" && (
+                <p className="mt-3 text-sm font-black text-[#071d3a]">
+                  {copy.nextDue}:{" "}
+                  {formatPremiumDate(subscription?.expires_at, language)}
+                </p>
+              )}
             </div>
+
             <button
               type="button"
               disabled
@@ -673,53 +726,169 @@ export function PublicPremiumPage() {
               {copy.manageSubscription}
             </button>
           </div>
-        ) : null}
+        )}
 
-        <div id="plans" className="mt-12 grid gap-5 lg:grid-cols-3 lg:items-center">
-          {cards.map((plan, index) => (
-            <div
-              key={`premium-plan-${plan.id}-${plan.sourcePlan?.id || "static"}-${index}`}
-              className={`relative overflow-hidden rounded-[1.5rem] border bg-white p-6 shadow-xl shadow-[#071d3a]/6 ${plan.id === "EXCELLENCE" ? "border-[#f6c445] p-7 shadow-2xl shadow-[#f6c445]/20 lg:scale-[1.04]" : "border-slate-200"} ${plan.isCurrentPlan ? "bg-[#fffdf5]" : ""}`}
-            >
-              <div className="flex min-h-8 items-center justify-between gap-3">
-                {plan.badge ? <span className="rounded-full bg-[#f6c445] px-3 py-1 text-xs font-black">{plan.badge}</span> : <span />}
-                {plan.isCurrentPlan ? <span className="rounded-full bg-[#071d3a] px-3 py-1 text-xs font-black text-white">{copy.currentPlan}</span> : null}
-              </div>
-              <h2 className="mt-5 text-2xl font-black">{plan.name}</h2>
-              {plan.oldPrice ? <p className="mt-4 text-lg font-black text-slate-400 line-through">{formatFcfa(plan.oldPrice)}</p> : null}
-              <p className="mt-2 text-4xl font-black">{formatPrice(plan, copy)}</p>
-              <p className="mt-4 min-h-12 text-sm leading-6 text-slate-600">{plan.description}</p>
-              <PlanCta plan={plan} copy={copy} onPremiumClick={() => setPaymentPlan(plan)} />
-              <div className="mt-6 space-y-3">
-                {plan.features.map((feature) => (
-                  <div key={`${plan.id}-${feature.label}`} className="flex gap-3 text-sm">
-                    <span className={feature.included ? "font-black text-[#0f5f3a]" : "font-black text-slate-300"}>
-                      {feature.included ? "✓" : "✕"}
-                    </span>
-                    <span className={feature.included ? "font-bold text-slate-700" : "font-bold text-slate-400"}>{feature.label}</span>
-                  </div>
-                ))}
-              </div>
+        {/* OFFRES */}
+        <div
+          id="plans"
+          className="mt-12 grid gap-5 lg:grid-cols-3 lg:items-center"
+        >
+          {plansLoading && (
+            <div className="rounded-2xl bg-white p-6 text-sm font-bold text-slate-500 lg:col-span-3">
+              {language === "EN"
+                ? "Loading subscription plans..."
+                : "Chargement des formules d'abonnement..."}
             </div>
-          ))}
+          )}
+
+          {!plansLoading &&
+            cards.map((plan, index) => (
+              <div
+                key={`premium-plan-${plan.id}-${plan.sourcePlan?.id || "static"}-${index}`}
+                className={`relative overflow-hidden rounded-[1.5rem] border bg-white p-6 shadow-xl shadow-[#071d3a]/6 ${
+                  plan.id === "EXCELLENCE"
+                    ? "border-[#f6c445] p-7 shadow-2xl shadow-[#f6c445]/20 lg:scale-[1.04]"
+                    : "border-slate-200"
+                } ${plan.isCurrentPlan ? "bg-[#fffdf5]" : ""}`}
+              >
+                <div className="flex min-h-8 items-center justify-between gap-3">
+                  {plan.badge ? (
+                    <span className="rounded-full bg-[#f6c445] px-3 py-1 text-xs font-black">
+                      {plan.badge}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+
+                  {plan.isCurrentPlan && (
+                    <span className="rounded-full bg-[#071d3a] px-3 py-1 text-xs font-black text-white">
+                      {copy.currentPlan}
+                    </span>
+                  )}
+                </div>
+
+                <h2 className="mt-5 text-2xl font-black">{plan.name}</h2>
+
+                {plan.oldPrice && (
+                  <p className="mt-4 text-lg font-black text-slate-400 line-through">
+                    {formatFcfa(plan.oldPrice)}
+                  </p>
+                )}
+
+                <p className="mt-2 text-4xl font-black">
+                  {formatPrice(plan, copy)}
+                </p>
+
+                <p className="mt-4 min-h-12 text-sm leading-6 text-slate-600">
+                  {plan.description}
+                </p>
+
+                <PlanCta
+                  plan={plan}
+                  copy={copy}
+                  isLoading={
+                    checkoutLoading &&
+                    checkoutPlanId === plan.sourcePlan?.id
+                  }
+                  onPremiumClick={() => {
+                    void startPremiumCheckout(plan);
+                  }}
+                />
+
+                <div className="mt-6 space-y-3">
+                  {plan.features.map((feature) => (
+                    <div
+                      key={`${plan.id}-${feature.label}`}
+                      className="flex gap-3 text-sm"
+                    >
+                      <span
+                        className={
+                          feature.included
+                            ? "font-black text-[#0f5f3a]"
+                            : "font-black text-slate-300"
+                        }
+                      >
+                        {feature.included ? "✓" : "✕"}
+                      </span>
+
+                      <span
+                        className={
+                          feature.included
+                            ? "font-bold text-slate-700"
+                            : "font-bold text-slate-400"
+                        }
+                      >
+                        {feature.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
         </div>
 
+        {/* ERREUR DE PAIEMENT */}
+        {checkoutError && (
+          <div
+            role="alert"
+            className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm font-bold text-red-700"
+          >
+            <p>{copy.paymentFailed}</p>
+            <p className="mt-2 font-medium">{checkoutError}</p>
+
+            <button
+              type="button"
+              onClick={() => setCheckoutError(null)}
+              className="mt-3 underline"
+            >
+              {language === "EN" ? "Close" : "Fermer"}
+            </button>
+          </div>
+        )}
+
+        {/* COMPARATIF */}
         <section id="comparison" className="mt-16">
-          <SectionTitle eyebrow={copy.comparisonEyebrow} title={copy.comparisonTitle} />
+          <SectionTitle
+            eyebrow={copy.comparisonEyebrow}
+            title={copy.comparisonTitle}
+          />
+
           <div className="mt-6 overflow-x-auto rounded-[1.5rem] border border-slate-200 bg-white shadow-xl shadow-[#071d3a]/5">
             <table className="w-full min-w-[760px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50">
-                  <th className="p-4 text-sm font-black text-slate-500">{copy.features}</th>
-                  {cards.map((plan) => <th key={`head-${plan.id}`} className="p-4 text-sm font-black">{plan.shortName}</th>)}
+                  <th className="p-4 text-sm font-black text-slate-500">
+                    {copy.features}
+                  </th>
+
+                  {cards.map((plan) => (
+                    <th
+                      key={`head-${plan.id}`}
+                      className="p-4 text-sm font-black"
+                    >
+                      {plan.shortName}
+                    </th>
+                  ))}
                 </tr>
               </thead>
+
               <tbody>
                 {comparisonRows.map((row) => (
-                  <tr key={row.label} className="border-b border-slate-100 last:border-b-0">
-                    <td className="p-4 text-sm font-bold text-slate-600">{row.label}</td>
+                  <tr
+                    key={row.label}
+                    className="border-b border-slate-100 last:border-b-0"
+                  >
+                    <td className="p-4 text-sm font-bold text-slate-600">
+                      {row.label}
+                    </td>
+
                     {row.values.map((value, valueIndex) => (
-                      <td key={`${row.label}-${valueIndex}`} className={`p-4 text-lg font-black ${value ? "text-[#0f5f3a]" : "text-slate-300"}`}>
+                      <td
+                        key={`${row.label}-${valueIndex}`}
+                        className={`p-4 text-lg font-black ${
+                          value ? "text-[#0f5f3a]" : "text-slate-300"
+                        }`}
+                      >
                         {value ? "✓" : "✕"}
                       </td>
                     ))}
@@ -730,21 +899,38 @@ export function PublicPremiumPage() {
           </div>
         </section>
 
+        {/* PAIEMENT CHARIOW */}
         <section className="mt-16 rounded-[1.5rem] bg-[#071d3a] p-6 text-white shadow-2xl shadow-[#071d3a]/15 md:p-8">
           <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
             <div>
-              <p className="text-sm font-black uppercase tracking-[0.18em] text-[#f6c445]">{copy.paymentEyebrow}</p>
-              <h2 className="mt-3 text-3xl font-black">{copy.paymentTitle}</h2>
-              <p className="mt-3 leading-7 text-white/70">{copy.paymentSubtitle}</p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <PaymentLogo method="MTN" label={copy.mtnMobileMoney} />
-                <PaymentLogo method="ORANGE" label={copy.orangeMoney} />
+              <p className="text-sm font-black uppercase tracking-[0.18em] text-[#f6c445]">
+                {copy.paymentEyebrow}
+              </p>
+
+              <h2 className="mt-3 text-3xl font-black">
+                {copy.paymentTitle}
+              </h2>
+
+              <p className="mt-3 leading-7 text-white/70">
+                {copy.paymentSubtitle}
+              </p>
+
+              <div className="mt-6 inline-flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3">
+                <CheckCircle2 className="text-[#f6c445]" size={22} />
+                <span className="font-black">Chariow</span>
               </div>
             </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               {paymentTrustItems.map((item) => (
-                <div key={item} className="flex items-center gap-3 rounded-2xl bg-white/10 p-4 text-sm font-bold">
-                  <CheckCircle2 size={18} className="shrink-0 text-[#f6c445]" />
+                <div
+                  key={item}
+                  className="flex items-center gap-3 rounded-2xl bg-white/10 p-4 text-sm font-bold"
+                >
+                  <CheckCircle2
+                    size={18}
+                    className="shrink-0 text-[#f6c445]"
+                  />
                   {item}
                 </div>
               ))}
@@ -752,117 +938,71 @@ export function PublicPremiumPage() {
           </div>
         </section>
 
+        {/* AVANTAGES */}
         <section className="mt-16">
-          <SectionTitle eyebrow={copy.whyEyebrow} title={copy.whyTitle} />
+          <SectionTitle
+            eyebrow={copy.whyEyebrow}
+            title={copy.whyTitle}
+          />
+
           <div className="mt-6 grid gap-5 md:grid-cols-3">
             {reassuranceItems.map(({ title, body, icon: Icon }) => (
-              <div key={title} className="rounded-[1.5rem] border border-slate-200 bg-white p-6 shadow-xl shadow-[#071d3a]/5">
+              <div
+                key={title}
+                className="rounded-[1.5rem] border border-slate-200 bg-white p-6 shadow-xl shadow-[#071d3a]/5"
+              >
                 <Icon className="text-[#f6c445]" />
+
                 <h3 className="mt-5 text-xl font-black">{title}</h3>
-                <p className="mt-3 text-sm leading-6 text-slate-600">{body}</p>
+
+                <p className="mt-3 text-sm leading-6 text-slate-600">
+                  {body}
+                </p>
               </div>
             ))}
           </div>
         </section>
 
+        {/* FAQ */}
         <section className="mt-16">
-          <SectionTitle eyebrow={copy.faqEyebrow} title={copy.faqTitle} />
+          <SectionTitle
+            eyebrow={copy.faqEyebrow}
+            title={copy.faqTitle}
+          />
+
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             {premiumFaq(copy).map((item) => (
-              <details key={item.question} className="rounded-[1.25rem] border border-slate-200 bg-white p-5 shadow-lg shadow-[#071d3a]/4">
-                <summary className="cursor-pointer text-base font-black">{item.question}</summary>
-                <p className="mt-3 text-sm leading-6 text-slate-600">{item.answer}</p>
+              <details
+                key={item.question}
+                className="rounded-[1.25rem] border border-slate-200 bg-white p-5 shadow-lg shadow-[#071d3a]/4"
+              >
+                <summary className="cursor-pointer text-base font-black">
+                  {item.question}
+                </summary>
+
+                <p className="mt-3 text-sm leading-6 text-slate-600">
+                  {item.answer}
+                </p>
               </details>
             ))}
           </div>
         </section>
       </section>
 
-      {paymentPlan ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#071d3a]/70 p-4 backdrop-blur">
-          <div className="w-full max-w-lg rounded-[1.5rem] bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-sm font-black uppercase tracking-[0.18em] text-[#b88a00]">{copy.paymentModalEyebrow}</p>
-                <h2 className="mt-2 text-2xl font-black">{copy.paymentModalTitle}</h2>
-                <p className="mt-2 text-sm font-bold text-slate-600">{paymentPlan.name} - {formatPrice(paymentPlan, copy)}</p>
-              </div>
-              <button type="button" className="rounded-full bg-slate-100 px-3 py-2 font-black" onClick={() => setPaymentPlan(null)}>×</button>
-            </div>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              {(["MTN", "ORANGE"] as const).map((method) => (
-                <button
-                  key={method}
-                  type="button"
-                  onClick={() => setPaymentMethod(method)}
-                  className={`rounded-2xl border p-4 text-left transition ${paymentMethod === method ? "border-[#f6c445] bg-[#fff8db]" : "border-slate-200 bg-white"}`}
-                >
-                  <PaymentLogo method={method} label={method === "MTN" ? copy.mtnMobileMoney : copy.orangeMoney} />
-                </button>
-              ))}
-            </div>
-            
-            
-            {!isMobile && (
-              <div className="mt-6 rounded-2xl border border-[#f6c445] bg-[#fff8db] p-5">
-                <div className="mb-3 flex items-center gap-2">
-                  <Monitor className="text-[#071d3a]" size={20} />
-                  <p className="font-black text-[#071d3a]">
-                    Paiement sur ordinateur
-                  </p>
-                </div>
-            
-                <ol className="space-y-2 text-sm text-slate-700">
-                  <li>1. Cliquez sur le bouton WhatsApp ci-dessous.</li>
-            
-                  <li>
-                    2. WhatsApp Desktop ou WhatsApp Web s'ouvrira automatiquement.
-                  </li>
-            
-                  <li>
-                    3. Envoyez le message déjà préparé.
-                  </li>
-            
-                  <li>
-                    4. Vous recevrez immédiatement les instructions de paiement MTN ou Orange Money.
-                  </li>
-            
-                  <li>
-                    5. Une fois le paiement effectué, votre abonnement sera activé.
-                  </li>
-                </ol>
-              </div>
-            )}
-            {isMobile && (
-              <div className="mt-5 rounded-xl bg-green-50 p-4 text-sm text-green-700">
-                Les instructions apparaîtront directement dans WhatsApp.
-              </div>
-            )}
-            <a
-              href={whatsappLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 flex w-full items-center justify-center rounded-full bg-[#25D366] px-5 py-3 font-black text-white hover:opacity-90"
-            >
-              {isMobile
-                ? "Ouvrir WhatsApp"
-                : "Ouvrir WhatsApp Desktop / Web"}
-            </a>
-          </div>
-        </div>
-      ) : null}
+      <Footer />
     </main>
   );
 }
-
 function PlanCta({
   plan,
   copy,
   onPremiumClick,
+  isLoading = false,
 }: {
   plan: PremiumPlanCard;
   copy: ReturnType<typeof premiumPageCopy>;
   onPremiumClick: () => void;
+  isLoading?: boolean;
 }) {
   if (plan.ctaDisabled) {
     return (
@@ -878,8 +1018,17 @@ function PlanCta({
 
   if (plan.id !== "DECOUVERTE" && plan.isAuthenticated) {
     return (
-      <button className="ds-button-premium mt-6 w-full" type="button" onClick={onPremiumClick} disabled={!plan.sourcePlan}>
-        {plan.sourcePlan ? plan.ctaLabel : copy.planUnavailable}
+      <button
+        className="ds-button-premium mt-6 w-full disabled:cursor-not-allowed disabled:opacity-60"
+        type="button"
+        onClick={onPremiumClick}
+        disabled={!plan.sourcePlan || isLoading}
+      >
+        {isLoading
+          ? copy.paymentLoading
+          : plan.sourcePlan
+            ? plan.ctaLabel
+            : copy.planUnavailable}
       </button>
     );
   }
