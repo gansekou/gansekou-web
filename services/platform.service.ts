@@ -26,6 +26,10 @@ import type {
   UUID,
 } from "@/types/platform";
 import type { StudentBadge, StudentGamificationProfile } from "@/types/gamification";
+import type {
+  ChariowCheckoutResponse,
+  ChariowOrderStatus,
+} from "@/types/platform";
 
 export const platformService = {
   users: {
@@ -572,6 +576,43 @@ export const platformService = {
     transactions: () =>
       apiFetch(
         ENDPOINTS.payments.transactionsMe
+      ),
+
+     /**
+     * Crée une commande d'abonnement Premium
+     * et récupère l'URL de paiement Chariow.
+     */
+    createChariowSubscription: (payload: {
+      plan_id: UUID;
+    }) =>
+      apiFetch<ChariowCheckoutResponse>(
+        ENDPOINTS.payments.chariow.subscriptionCheckout,
+        {
+          method: "POST",
+          body: payload,
+        }
+      ),
+
+    /**
+     * Crée une commande d'achat de livre.
+     */
+    createChariowBook: (payload: {
+      content_id: UUID;
+    }) =>
+      apiFetch<ChariowCheckoutResponse>(
+        ENDPOINTS.payments.chariow.bookCheckout,
+        {
+          method: "POST",
+          body: payload,
+        }
+      ),
+
+    /**
+     * Consulte le statut d'une commande Chariow.
+     */
+    chariowOrder: (orderId: UUID) =>
+      apiFetch<ChariowOrderStatus>(
+        ENDPOINTS.payments.chariow.orderStatus(orderId)
       ),
   
     /**
