@@ -814,7 +814,10 @@ export function PublicPremiumPage() {
             </div>
 
             <div className="mt-6 min-h-14 rounded-2xl border border-slate-200 bg-white p-4">
-              <ChariowSnapWidget productId={snapProductId} />
+              <ChariowSnapWidget
+                productId={snapProductId}
+                storeDomain={new URL(checkoutUrl!).hostname}
+              />
             </div>
 
             {checkoutUrl ? (
@@ -840,18 +843,27 @@ export function PublicPremiumPage() {
   );
 }
 
-function ChariowSnapWidget({ productId }: { productId: string }) {
+
+function ChariowSnapWidget({
+  productId,
+  storeDomain,
+}: {
+  productId: string;
+  storeDomain: string;
+}) {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host) return;
+    if (!host || !productId || !storeDomain) return;
 
-    // Chariow's generated embed expects exactly one #chariow-widget element.
+    let cancelled = false;
+
     const widget = document.createElement("div");
+
     widget.id = "chariow-widget";
     widget.dataset.productId = productId;
-    widget.dataset.storeDomain = "boutique.gansekou.com";
+    widget.dataset.storeDomain = storeDomain;
     widget.dataset.style = "tap";
     widget.dataset.borderStyle = "rounded";
     widget.dataset.ctaWidth = "xs";
@@ -860,29 +872,50 @@ function ChariowSnapWidget({ productId }: { productId: string }) {
     widget.dataset.primaryColor = "#008F51";
     widget.dataset.backgroundColor = "#ffffff";
     widget.dataset.customCtaText = "Acheter maintenant";
+
     host.replaceChildren(widget);
 
     const stylesheet = document.createElement("link");
     stylesheet.rel = "stylesheet";
     stylesheet.href = "https://js.chariowcdn.com/v1/widget.min.css";
-    stylesheet.dataset.chariowSnapCss = "true";
+
     document.head.appendChild(stylesheet);
 
     const script = document.createElement("script");
     script.src = "https://js.chariowcdn.com/v1/widget.min.js";
     script.async = true;
-    script.dataset.chariowSnapScript = "true";
+
+    script.onload = () => {
+      if (cancelled) {
+        host.replaceChildren();
+      }
+    };
+
+    script.onerror = () => {
+      if (!cancelled) {
+        host.textContent =
+          "Impossible de charger le paiement Chariow. Réessayez.";
+      }
+    };
+
     document.head.appendChild(script);
 
     return () => {
+      cancelled = true;
       script.remove();
       stylesheet.remove();
       host.replaceChildren();
     };
-  }, [productId]);
+  }, [productId, storeDomain]);
 
-  return <div ref={hostRef} className="flex min-h-10 items-center justify-center" />;
+  return (
+    <div
+      ref={hostRef}
+      className="flex min-h-10 items-center justify-center"
+    />
+  );
 }
+
 
 function PlanCta({
   plan,
