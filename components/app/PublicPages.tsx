@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -1153,7 +1153,7 @@ function buildPremiumPlanCards({
       sourcePlan: monthlyPlan,
       name: copy.excellenceName,
       shortName: copy.excellenceShort,
-      price_xaf: monthlyPlan?.price_xaf || 500,
+      price_xaf: monthlyPlan?.price_xaf || 1000,
       priceSuffix: copy.perMonth,
       duration_days: monthlyPlan?.duration_days || 30,
       description: copy.excellenceDescription,
@@ -1165,8 +1165,8 @@ function buildPremiumPlanCards({
       sourcePlan: yearlyPlan,
       name: copy.excellencePlusName,
       shortName: copy.excellencePlusShort,
-      price_xaf: yearlyPlan?.price_xaf || 4500,
-      oldPrice: 6000,
+      price_xaf: yearlyPlan?.price_xaf || 8000,
+      oldPrice: (monthlyPlan?.price_xaf || 1000) * 12,
       priceSuffix: copy.perYear,
       duration_days: yearlyPlan?.duration_days || 365,
       description: copy.excellencePlusDescription,
@@ -1366,7 +1366,7 @@ function premiumPageCopy(language: string) {
     excellenceDescription: fr ? "La formule idéale pour progresser chaque mois sans limitation." : "The ideal plan to progress every month without limits.",
     excellencePlusDescription: fr ? "La formule annuelle pour les élèves ambitieux." : "The annual plan for ambitious students.",
     mostPopular: fr ? "⭐ LE PLUS POPULAIRE" : "⭐ MOST POPULAR",
-    saveAnnual: fr ? "Économisez 1 500 FCFA" : "Save 1,500 FCFA",
+    saveAnnual: fr ? "Économisez 4 000 FCFA" : "Save 4,000 FCFA",
     startFree: fr ? "Commencer gratuitement" : "Start for free",
     signInToSubscribe: fr ? "Se connecter pour s’abonner" : "Sign in to subscribe",
     upgradeToExcellence: fr ? "Passer à Excellence" : "Upgrade to Excellence",
@@ -1433,17 +1433,25 @@ function premiumPageCopy(language: string) {
     premiumQuizzes: fr ? "Quiz Premium" : "Premium quizzes",
     priorityQuestions: fr ? "Priorité des questions" : "Question priority",
     prioritySupport: fr ? "Support prioritaire" : "Priority support",
-    paymentEyebrow: fr ? "Paiement Mobile Money" : "Mobile Money payment",
-    paymentTitle: fr ? "Paiement simple et sécurisé" : "Simple and secure payment",
-    paymentSubtitle: fr ? "Abonnez-vous en quelques secondes avec votre compte Mobile Money." : "Subscribe in seconds with your Mobile Money account.",
+    paymentEyebrow: fr ? "Paiement sécurisé avec Chariow" : "Secure payment with Chariow",
+    paymentTitle: fr
+      ? "Payez simplement et en toute sécurité"
+      : "Pay simply and securely",
+    paymentSubtitle: fr
+      ? "Choisissez votre formule sur Gansekou. Vous serez redirigé vers Chariow pour effectuer le paiement."
+      : "Choose your plan on Gansekou. You will be redirected to Chariow to complete payment.",
     mtnMobileMoney: "MTN Mobile Money",
     orangeMoney: "Orange Money",
     paymentSecure: fr ? "Paiement sécurisé" : "Secure payment",
-    paymentImmediate: fr ? "Activation immédiate après confirmation" : "Immediate activation after confirmation",
+    paymentImmediate: fr
+      ? "Activation après confirmation du paiement"
+      : "Activation after payment confirmation",
     paymentMtn: fr ? "Compatible MTN Mobile Money" : "Supports MTN Mobile Money",
     paymentOrange: fr ? "Compatible Orange Money" : "Supports Orange Money",
     paymentNoCommitment: fr ? "Aucun engagement" : "No commitment",
-    paymentSimpleRenewal: fr ? "Renouvellement simple" : "Simple renewal",
+    paymentSimpleRenewal: fr
+      ? "Renouvellement manuel à votre convenance"
+      : "Manual renewal whenever you choose",
     whyEyebrow: fr ? "Réassurance" : "Confidence",
     whyTitle: fr ? "Pourquoi choisir Gansekou Premium ?" : "Why choose Gansekou Premium?",
     reassuranceLearnTitle: fr ? "Apprendre partout" : "Learn anywhere",
@@ -1457,11 +1465,15 @@ function premiumPageCopy(language: string) {
     faqFreeQuestion: fr ? "Puis-je commencer gratuitement ?" : "Can I start for free?",
     faqFreeAnswer: fr ? "Oui. Gansekou Découverte permet de commencer sans payer et de tester les fonctionnalités essentielles." : "Yes. Gansekou Discovery lets you start without paying and try the essential features.",
     faqSubscriptionQuestion: fr ? "Comment fonctionne l’abonnement ?" : "How does the subscription work?",
-    faqSubscriptionAnswer: fr ? "Choisissez Excellence au mois ou Excellence+ à l’année, confirmez le paiement Mobile Money, puis l’accès Premium est activé." : "Choose monthly Excellence or yearly Excellence+, confirm Mobile Money payment, and Premium access is activated.",
+    faqSubscriptionAnswer: fr
+      ? "Choisissez Excellence au mois ou Excellence+ à l’année. Le paiement est effectué sur Chariow et votre accès Premium est activé après confirmation par Gansekou."
+      : "Choose monthly Excellence or yearly Excellence+. Payment is completed on Chariow and Premium access is activated after confirmation by Gansekou.",
     faqCancelQuestion: fr ? "Puis-je annuler à tout moment ?" : "Can I cancel anytime?",
     faqCancelAnswer: fr ? "Oui. Vous gardez l’accès jusqu’à la fin de la période déjà payée." : "Yes. You keep access until the end of the period already paid for.",
     faqPaymentQuestion: fr ? "Comment payer ?" : "How do I pay?",
-    faqPaymentAnswer: fr ? "Les paiements disponibles sont MTN Mobile Money et Orange Money." : "Available payment methods are MTN Mobile Money and Orange Money.",
+    faqPaymentAnswer: fr
+      ? "Le paiement est effectué sur la plateforme sécurisée Chariow. Gansekou reçoit la confirmation avant d'activer votre abonnement."
+      : "Payment is completed on the secure Chariow platform. Gansekou receives confirmation before activating your subscription.",
     faqExpirationQuestion: fr ? "Que se passe-t-il après expiration ?" : "What happens after expiration?",
     faqExpirationAnswer: fr ? "Votre compte repasse sur Découverte. Vos données restent conservées et vous pouvez renouveler simplement." : "Your account returns to Discovery. Your data remains saved and you can renew easily.",
     paymentModalEyebrow: fr ? "Abonnement Premium" : "Premium subscription",
