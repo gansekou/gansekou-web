@@ -785,17 +785,16 @@ function LearningContentCatalog({
                     </span>
                   </button>
 
-                  {item.is_available_offline &&
-                  getContentMainUrl(item) ? (
-                    <DownloadButton
-                      content={item}
-                      label=""
-                      isPremiumUser={Boolean(
-                        user.is_premium
-                      )}
-                      compact
-                    />
-                  ) : null}
+                  {!isStudentRole(user) &&
+                    item.is_available_offline &&
+                    getContentMainUrl(item) ? (
+                      <DownloadButton
+                        content={item}
+                        label=""
+                        isPremiumUser={Boolean(user.is_premium)}
+                        compact
+                      />
+                    ) : null}
                 </div>
               </article>
             );
@@ -1063,15 +1062,14 @@ function LearningContentDetail({
         </p>
 
         <div className="mt-5 flex flex-wrap gap-2">
-          {content.is_available_offline &&
+                    {!isStudentRole(user) &&
+          content.is_available_offline &&
           getContentMainUrl(content) ? (
             <DownloadButton
               content={content}
               label={t("content.download")}
               dark
-              isPremiumUser={
-                user.is_premium === true
-              }
+              isPremiumUser={user.is_premium === true}
             />
           ) : null}
 
