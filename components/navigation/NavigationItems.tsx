@@ -6,6 +6,7 @@ import type { User } from "@/types/user";
 import {
   Home,
   BookOpen,
+  Library,
   ClipboardList,
   Trophy,
   Brain,
@@ -64,6 +65,11 @@ const studentMain: NavigationItem[] = [
     key: "nav.courses",
     href: "/courses",
     icon: BookOpen,
+  },
+  {
+    key: "Livres",
+    href: "/books",
+    icon: Library,
   },
   {
     key: "nav.exercises",
@@ -129,6 +135,11 @@ const teacherMain: NavigationItem[] = [
     key: "nav.myContents",
     href: "/teacher/contents",
     icon: BookOpen,
+  },
+  {
+    key: "Livres",
+    href: "/books",
+    icon: Library,
   },
   {
     key: "nav.createContent",
@@ -206,6 +217,11 @@ const adminMain: NavigationItem[] = [
     key: "nav.courses",
     href: "/courses",
     icon: BookOpen,
+  },
+  {
+    key: "Livres",
+    href: "/books",
+    icon: Library,
   },
   {
     key: "nav.exercises",
