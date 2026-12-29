@@ -204,6 +204,29 @@ export type PaymentInitResponse = {
   [key: string]: unknown;
 };
 
+export type ChariowCheckoutResponse = {
+  provider: "CHARIOW";
+  order_id: UUID;
+  external_reference: string;
+  checkout_url: string;
+  status: string;
+  amount_xaf: number;
+  currency: string;
+  order_type: "BOOK" | "SUBSCRIPTION";
+  duration_days?: number;
+};
+
+export type ChariowOrderStatus = {
+  order_id: UUID;
+  order_type: "BOOK" | "SUBSCRIPTION";
+  status: "PENDING" | "PAID" | "FAILED" | "CANCELLED" | string;
+  amount_xaf: number;
+  currency: string;
+  content_id?: UUID | null;
+  plan_id?: UUID | null;
+  paid_at?: string | null;
+};
+
 export type AdminGlobalStats = {
   users?: {
     total: number;
