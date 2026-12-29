@@ -38,6 +38,7 @@ export type Content = {
 
   price_xaf?: number;
   chariow_product_id?: string | null;
+  has_access?: boolean;
 
   translations?: ContentTranslation[];
 
