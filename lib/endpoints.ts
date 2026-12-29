@@ -323,6 +323,7 @@ export const ENDPOINTS = {
     
     adminUserSubscriptionStatus: (userId: string) =>
       `${API_BASE_URL}/payments/admin/users/${userId}/subscription-status`,
+    chariowSubscriptions: `${API_BASE_URL}/payments/chariow/subscriptions`,
 
     chariow: {
       subscriptionCheckout: `${API_BASE_URL}/payments/chariow/subscriptions`,
