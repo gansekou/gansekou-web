@@ -36,6 +36,9 @@ export type Content = {
   title?: string | null;
   description?: string | null;
 
+  price_xaf?: number;
+  chariow_product_id?: string | null;
+
   translations?: ContentTranslation[];
 
   content_type: ContentType | string;
@@ -109,6 +112,9 @@ export type ContentCreatePayload = {
 
   title?: string | null;
   description?: string | null;
+
+  price_xaf?: number;
+  chariow_product_id?: string | null;
 
   difficulty_level?: string | null;
 
