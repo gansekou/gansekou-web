@@ -155,6 +155,34 @@ export function ContentPremiumDetail({
         </div>
       </section>
 
+      {activeContent.content_type === "LIVRE" && (
+        <section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-lg">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-slate-400">
+                Prix du livre
+              </p>
+      
+              {Number(activeContent.price_xaf || 0) > 0 ? (
+                <p className="mt-1 text-2xl font-black text-[#0f5f3a]">
+                  {Number(activeContent.price_xaf).toLocaleString("fr-FR")} FCFA
+                </p>
+              ) : (
+                <p className="mt-1 text-2xl font-black text-emerald-600">
+                  Gratuit
+                </p>
+              )}
+            </div>
+      
+            {Number(activeContent.price_xaf || 0) > 0 && (
+              <span className="rounded-full bg-amber-100 px-4 py-2 text-xs font-black text-amber-800">
+                LIVRE PAYANT
+              </span>
+            )}
+          </div>
+        </section>
+      )}
+
       <ContentMediaViewer content={activeContent} t={t} />
 
       <section className="grid gap-4 md:grid-cols-4">
