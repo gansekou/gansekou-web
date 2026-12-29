@@ -753,7 +753,27 @@ function LearningContentCatalog({
                 <h3 className="line-clamp-2 min-h-[2rem] text-[10px] font-black leading-4 text-[#082f1f] sm:text-[11px] sm:leading-4">
                   {title}
                 </h3>
-
+                {kind === "books" && (
+                  <div className="mt-2">
+                    {Number(item.price_xaf || 0) > 0 ? (
+                      <div className="flex flex-wrap items-center justify-between gap-1 rounded-lg bg-[#fff8e6] px-2 py-2">
+                        <span className="text-[9px] font-black text-[#9a6700] sm:text-xs">
+                          {Number(item.price_xaf).toLocaleString("fr-FR")} FCFA
+                        </span>
+                
+                        <span className="rounded-full bg-[#f6c445] px-2 py-1 text-[8px] font-black text-[#071d3a]">
+                          PAYANT
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="rounded-lg bg-emerald-50 px-2 py-2">
+                        <span className="text-[10px] font-black text-emerald-700">
+                          GRATUIT
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <p className="mt-1 line-clamp-1 text-[8px] font-semibold leading-3.5 text-slate-400 sm:text-[9px]">
                   {item.translations?.[0]
                     ?.description ||
