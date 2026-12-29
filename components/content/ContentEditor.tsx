@@ -61,7 +61,13 @@ export function ContentEditor({
   levels: Level[];
   specialties: Specialty[];
   defaultType?: string;
-  scope: "admin" | "teacher" | "courses" | "exercises" | "subjects";
+  scope:
+    | "admin"
+    | "teacher"
+    | "courses"
+    | "exercises"
+    | "subjects"
+    | "books";
   lockedType?: string;
   redirectBasePath?: string;
   reload: () => Promise<void>;
