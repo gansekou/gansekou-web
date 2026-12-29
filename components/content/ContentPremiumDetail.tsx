@@ -139,7 +139,17 @@ export function ContentPremiumDetail({
           </div>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => action("view")} className="ds-button-premium">{t("content.read")}</button>
-            {getContentMainUrl(activeContent) && <button type="button" onClick={() => void action("download")} className="inline-flex items-center gap-2 rounded-full bg-white/10 px-5 py-3 font-black text-white"><Download size={18} />{t("content.download")}</button>}
+            {!isStudentRole(user) &&
+              getContentMainUrl(activeContent) && (
+                <button
+                  type="button"
+                  onClick={() => void action("download")}
+                  className="inline-flex items-center gap-2 rounded-full bg-white/10 px-5 py-3 font-black text-white"
+                >
+                  <Download size={18} />
+                  {t("content.download")}
+                </button>
+            )}
             {canEditContent(user, activeContent) && <Link href={`${basePath}/${activeContent.id}/edit`} className="inline-flex items-center gap-2 rounded-full bg-white/10 px-5 py-3 font-black text-white"><Pencil size={18} />{t("action.edit")}</Link>}
           </div>
         </div>
