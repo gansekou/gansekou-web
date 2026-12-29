@@ -40,7 +40,11 @@ import type {
 } from "@/types/platform";
 import type { User } from "@/types/user";
 
-type LearningKind = "courses" | "exercises" | "subjects";
+type LearningKind =
+  | "courses"
+  | "exercises"
+  | "subjects"
+  | "books";
 
 const config = {
   courses: {
@@ -79,6 +83,18 @@ const config = {
     basePath: "/subjects",
     adminPath: "/admin/subjects",
   },
+  books: {
+    type: "LIVRE",
+    listTitleKey: "Livres",
+    listHelpKey: "Découvrez les livres disponibles sur GANSEKOU.",
+    addKey: "Ajouter un livre",
+    detailKey: "Détail du livre",
+    similarKey: "Livres similaires",
+    emptyKey: "Aucun livre disponible",
+    actionKey: "Lire le livre",
+    basePath: "/books",
+    adminPath: "/admin/contents",
+  },
 } as const;
 
 function getLearningActionLabel(
@@ -95,6 +111,12 @@ function getLearningActionLabel(
     return action === "add"
       ? "Ajouter un exercice"
       : "Voir l'exercice";
+  }
+
+  if (kind === "books") {
+    return action === "add"
+      ? "Ajouter un livre"
+      : "Lire le livre";
   }
 
   return action === "add"
@@ -123,6 +145,10 @@ function getLearningHelpText(kind: LearningKind): string {
     return "Entraînez-vous avec des exercices adaptés à votre niveau.";
   }
 
+  if (kind === "books") {
+    return "Découvrez notre bibliothèque de livres scolaires, gratuits et payants. Achetez et consultez vos livres directement sur GANSEKOU.";
+  }
+
   return "Retrouvez les sujets d’examen et entraînez-vous dans les conditions réelles.";
 }
 
@@ -135,6 +161,10 @@ function getLearningSimilarLabel(kind: LearningKind): string {
     return "Exercices similaires";
   }
 
+  if (kind === "books") {
+    return "Livres similaires";
+  }
+
   return "Sujets similaires";
 }
 
@@ -145,6 +175,10 @@ function getLearningEmptyTitle(kind: LearningKind): string {
 
   if (kind === "exercises") {
     return "Aucun exercice disponible";
+  }
+
+  if (kind === "books") {
+    return "Aucun livre disponible";
   }
 
   return "Aucun sujet disponible";
@@ -325,7 +359,9 @@ function AdminLearningContentManager({
   const title =
     kind === "courses"
       ? "Cours"
-      : t(settings.listTitleKey);
+      : kind === "books"
+        ? "Livres"
+        : t(settings.listTitleKey);
 
   const createLabel = getLearningActionLabel(
     kind,
