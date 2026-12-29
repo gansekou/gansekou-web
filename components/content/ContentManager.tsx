@@ -20,7 +20,13 @@ import type { Content } from "@/types/content";
 import type { Level, Specialty, Subject } from "@/types/platform";
 import type { User } from "@/types/user";
 
-type ContentScope = "admin" | "teacher" | "courses" | "exercises" | "subjects";
+type ContentScope =
+  | "admin"
+  | "teacher"
+  | "courses"
+  | "exercises"
+  | "subjects"
+  | "books";
 
 export function ContentManager({
   user,
@@ -60,7 +66,7 @@ export function ContentManager({
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const currentContents = localContents ?? contents;
-  const basePath = basePathOverride || (scope === "admin" ? "/admin/contents" : scope === "teacher" ? "/teacher/contents" : scope === "exercises" ? "/exercises" : scope === "subjects" ? "/subjects" : "/courses");
+  const basePath = basePathOverride || (scope === "admin" ? "/admin/contents" : scope === "teacher" ? "/teacher/contents" : scope === "exercises" ? "/exercises" : scope === "subjects" ? "/subjects": scope === "books" ? "/books" : "/courses");
   const subjectById = useMemo(() => new Map(subjects.map((item) => [item.id, item])), [subjects]);
   const levelById = useMemo(() => new Map(levels.map((item) => [item.id, item])), [levels]);
   const types = Array.from(new Set(currentContents.map((item) => item.content_type).filter(Boolean)));
