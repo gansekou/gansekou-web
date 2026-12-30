@@ -79,10 +79,12 @@ export function ContentPremiumDetail({
 
   const activeContent = current;
   const isPaidBook =
-    activeContent.content_type?.toUpperCase() === "LIVRE" &&
+    activeContent.content_type === "LIVRE" &&
     Number(activeContent.price_xaf || 0) > 0;
-  const canReadContent =
-    !isPaidBook || activeContent.has_access === true;
+  const mustBuyBook =
+    isPaidBook &&
+    isStudentRole(user) &&
+    activeContent.has_access !== true;
   const translation = translations[0];
   const title = translation?.title || activeContent.title || `${activeContent.content_type} ${activeContent.id.slice(0, 8)}`;
   const description = translation?.description || activeContent.description || "";
@@ -92,8 +94,15 @@ export function ContentPremiumDetail({
     setError(null);
     try {
       if (kind === "view") {
-        if (!canReadContent) {
-          throw new Error("Vous devez acheter ce livre pour y accéder.");
+        if (mustBuyBook) {
+          const checkout = await platformService.payments.createChariowBook({
+            content_id: activeContent.id,
+          });
+          if (!checkout.checkout_url) {
+            throw new Error("Lien de paiement Chariow indisponible.");
+          }
+          window.location.assign(checkout.checkout_url);
+          return;
         }
         await platformService.contents.view(activeContent.id);
       }
@@ -146,15 +155,14 @@ export function ContentPremiumDetail({
             <div className="mt-4 flex flex-wrap gap-2"><StatusBadge status={activeContent.status} t={t} />{activeContent.is_premium && <span className="rounded-full bg-[#f6c445] px-3 py-1 text-xs font-black text-[#071d3a]">Premium</span>}</div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canReadContent ? (
-              <button onClick={() => action("view")} className="ds-button-premium">{t("content.read")}</button>
+            {mustBuyBook ? (
+              <button onClick={() => void action("view")} className="ds-button-premium">
+                Acheter le livre
+              </button>
             ) : (
-              <span
-                role="status"
-                className="rounded-full bg-amber-100 px-5 py-3 font-black text-amber-900"
-              >
-                Achat du livre requis
-              </span>
+              <button onClick={() => void action("view")} className="ds-button-premium">
+                {t("content.read")}
+              </button>
             )}
             {!isStudentRole(user) &&
               getContentMainUrl(activeContent) && (
@@ -200,20 +208,8 @@ export function ContentPremiumDetail({
         </section>
       )}
 
-      {canReadContent ? (
+      {!mustBuyBook && (
         <ContentMediaViewer content={activeContent} t={t} />
-      ) : (
-        <section
-          role="alert"
-          className="rounded-2xl border border-amber-200 bg-amber-50 p-6"
-        >
-          <p className="text-lg font-black text-amber-900">
-            Ce livre est payant.
-          </p>
-          <p className="mt-2 text-sm font-semibold text-amber-800">
-            L'achat est nécessaire pour afficher le texte et ouvrir le lecteur.
-          </p>
-        </section>
       )}
 
       <section className="grid gap-4 md:grid-cols-4">
