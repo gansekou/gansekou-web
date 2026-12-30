@@ -674,13 +674,12 @@ function LearningContentCatalog({
                 .filter(Boolean)
                 .join(", ") || "-";
 
-            const isPaidBook =
-              kind === "books" &&
-              Number(item.price_xaf || 0) > 0;
-
+            // Pour un élève, un livre payant sans droit d'achat
+            // doit proposer l'achat, jamais l'ouverture du lecteur.
             const mustBuyBook =
-              isPaidBook &&
+              kind === "books" &&
               isStudentRole(user) &&
+              Number(item.price_xaf || 0) > 0 &&
               item.has_access !== true;
 
             const viewLabel = mustBuyBook
@@ -824,16 +823,23 @@ function LearningContentCatalog({
                     onClick={async () => {
                       if (mustBuyBook) {
                         try {
-                          const checkout =
+                          const order =
                             await platformService.payments.createChariowBook({
                               content_id: item.id,
                             });
-                          if (!checkout.checkout_url) {
-                            throw new Error("Lien de paiement Chariow indisponible.");
+
+                          if (!order.checkout_url) {
+                            throw new Error(
+                              "Le lien de paiement Chariow n'a pas été retourné."
+                            );
                           }
-                          window.location.assign(checkout.checkout_url);
+
+                          window.location.assign(order.checkout_url);
                         } catch (error) {
-                          console.error("[GANSEKOU] Erreur achat livre:", error);
+                          console.error(
+                            "[GANSEKOU] Impossible de créer l'achat du livre",
+                            error
+                          );
                           window.alert(
                             error instanceof Error
                               ? error.message
@@ -852,7 +858,11 @@ function LearningContentCatalog({
                         return;
                       }
 
-                      router.push(settings.basePath + "/" + item.id);
+                      router.push(
+                        settings.basePath +
+                          "/" +
+                          item.id
+                      );
                     }}
                     title={viewLabel}
                     aria-label={viewLabel}
@@ -1080,6 +1090,38 @@ function LearningContentDetail({
     content.description ||
     "";
 
+  const mustBuyBook =
+    kind === "books" &&
+    isStudentRole(user) &&
+    Number(content.price_xaf || 0) > 0 &&
+    content.has_access !== true;
+
+  async function buyBook() {
+    try {
+      const order = await platformService.payments.createChariowBook({
+        content_id: content.id,
+      });
+
+      if (!order.checkout_url) {
+        throw new Error(
+          "Le lien de paiement Chariow n'a pas été retourné."
+        );
+      }
+
+      window.location.assign(order.checkout_url);
+    } catch (error) {
+      console.error(
+        "[GANSEKOU] Impossible de créer l'achat du livre",
+        error
+      );
+      window.alert(
+        error instanceof Error
+          ? error.message
+          : "Impossible de démarrer l'achat du livre."
+      );
+    }
+  }
+
   const similar = detailData.related.filter(
     (item) => {
       const sameType =
@@ -1142,7 +1184,16 @@ function LearningContentDetail({
         </p>
 
         <div className="mt-5 flex flex-wrap gap-2">
-                    {!isStudentRole(user) &&
+          {mustBuyBook ? (
+            <button
+              type="button"
+              onClick={() => void buyBook()}
+              className="rounded-full bg-[#f6c445] px-5 py-3 font-black text-[#071d3a]"
+            >
+              Acheter le livre · {Number(content.price_xaf).toLocaleString("fr-FR")} FCFA
+            </button>
+          ) : null}
+          {!isStudentRole(user) &&
           content.is_available_offline &&
           getContentMainUrl(content) ? (
             <DownloadButton
@@ -1247,10 +1298,21 @@ function LearningContentDetail({
         </section>
       ) : null}
 
-      <ContentMediaViewer
-        content={content}
-        t={t}
-      />
+      {!mustBuyBook ? (
+        <ContentMediaViewer
+          content={content}
+          t={t}
+        />
+      ) : (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+          <h3 className="text-lg font-black text-[#071d3a]">
+            Achat requis pour lire ce livre
+          </h3>
+          <p className="mt-2 text-sm font-semibold text-slate-600">
+            Le contenu complet sera accessible après confirmation de votre achat.
+          </p>
+        </section>
+      )}
 
       {kind !== "courses" &&
       recommendedCourse ? (
