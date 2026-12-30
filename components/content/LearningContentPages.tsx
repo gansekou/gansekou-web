@@ -1115,44 +1115,6 @@ function LearningContentDetail({
         })
       : undefined;
 
-  
-  // Protection identique à GANSEKOU Mobile.
-  const isPaidBook =
-    content.content_type === "LIVRE" &&
-    Number(content.price_xaf || 0) > 0;
-
-  // Un livre payant sans confirmation explicite
-  // d'accès ne doit jamais afficher son lecteur.
-  if (isPaidBook && content.has_access !== true) {
-    return (
-      <section className="grid gap-5">
-        <section className="rounded-2xl bg-[#071d3a] p-6 text-white">
-          <p className="text-xs font-black uppercase tracking-widest text-[#f6c445]">
-            LIVRE PAYANT
-          </p>
-
-          <h2 className="mt-3 text-2xl font-black">
-            {title}
-          </h2>
-
-          <p className="mt-2 text-white/70">
-            {description}
-          </p>
-
-          <p className="mt-5 text-3xl font-black text-[#f6c445]">
-            {Number(content.price_xaf).toLocaleString("fr-FR")} FCFA
-          </p>
-        </section>
-
-        <BookPurchasePanel
-          contentId={content.id}
-          price={Number(content.price_xaf)}
-          reload={reload}
-        />
-      </section>
-    );
-  }
-
 
   return (
     <section className="grid gap-5">
@@ -1258,7 +1220,8 @@ function LearningContentDetail({
         />
       </section>
 
-      {content.content_details?.trim() &&
+      {(!isPaidBook || content.has_access === true) &&
+        content.content_details?.trim() &&
         content.content_format !== "TEXT" ? (
         <section className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-xl shadow-[#082f1f]/5 md:p-8">
           <h3 className="mb-4 text-2xl font-black text-[#071d3a]">
@@ -1276,28 +1239,17 @@ function LearningContentDetail({
         </section>
       ) : null}
 
-      {kind === "books" &&
-      Number(content.price_xaf || 0) > 0 &&
-      content.has_access === false ? (
+      {isPaidBook && content.has_access !== true ? (
         <BookPurchasePanel
           contentId={content.id}
           price={Number(content.price_xaf)}
           reload={reload}
         />
-      ) : content.has_access !== false ? (
+      ) : (
         <ContentMediaViewer
           content={content}
           t={t}
         />
-      ) : (
-        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
-          <h3 className="font-black text-[#071d3a]">
-            Livre protégé
-          </h3>
-          <p className="mt-2 text-sm text-slate-600">
-            Achetez ce livre pour accéder à sa lecture.
-          </p>
-        </section>
       )}
 
       {kind !== "courses" &&
