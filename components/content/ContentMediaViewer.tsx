@@ -39,8 +39,15 @@ export function ContentMediaViewer({
   const bookmarksKey = `gansekou_content_bookmarks_${content.id}`;
   const noteKey = `gansekou_content_note_${content.id}`;
 
+  // Défense au niveau du lecteur : un livre payant n'est lisible
+  // que si le Backend a explicitement confirmé has_access=true.
+  const isPaidBook =
+    content.content_type?.toUpperCase() === "LIVRE" &&
+    Number(content.price_xaf || 0) > 0;
+  const canReadContent = !isPaidBook || content.has_access === true;
+
   const load = useCallback(async () => {
-    if (!streamUrl) return;
+    if (!canReadContent || !streamUrl) return;
     setLoading(true);
     setError(null);
     try {
@@ -59,16 +66,17 @@ export function ContentMediaViewer({
     } finally {
       setLoading(false);
     }
-  }, [content, streamUrl, t]);
+  }, [canReadContent, content, streamUrl, t]);
 
   useEffect(() => {
+    if (!canReadContent) return;
     const task = window.setTimeout(() => void load(), 0);
     return () => {
       window.clearTimeout(task);
       if (blobUrlRef.current?.startsWith("blob:")) URL.revokeObjectURL(blobUrlRef.current);
       blobUrlRef.current = null;
     };
-  }, [load]);
+  }, [canReadContent, load]);
 
   useEffect(() => {
     const media = mediaRef.current;
@@ -90,6 +98,24 @@ export function ContentMediaViewer({
     media.addEventListener("timeupdate", onTimeUpdate);
     return () => media.removeEventListener("timeupdate", onTimeUpdate);
   }, [blobUrl, kind, progressKey]);
+
+  // Ne jamais rendre le texte, le PDF ou un média si l'accès manque.
+  // Cette vérification protège aussi les appels directs au composant.
+  if (!canReadContent) {
+    return (
+      <section
+        role="alert"
+        className="rounded-2xl border border-amber-200 bg-amber-50 p-6"
+      >
+        <p className="text-lg font-black text-amber-900">
+          Achat du livre requis
+        </p>
+        <p className="mt-2 text-sm font-semibold text-amber-800">
+          Vous devez acheter ce livre pour accéder à son contenu.
+        </p>
+      </section>
+    );
+  }
 
   function addBookmark() {
     const current = mediaRef.current ? Math.floor(mediaRef.current.currentTime) : 0;
