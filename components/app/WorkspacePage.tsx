@@ -1921,28 +1921,518 @@ function UserTable({ users }: { users: User[] }) {
   );
 }
 
+
 function ProfilePanel({ user }: { user: User }) {
-  const { formatRole } = useI18n(user);
-  const displayName = [user.prenom, user.nom].filter(Boolean).join(" ");
+  const { formatRole, language } = useI18n(user);
+  const updateUser = useAuthStore((state) => state.updateUser);
+
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const [form, setForm] = useState({
+    prenom: user.prenom || "",
+    nom: user.nom || "",
+    phone: user.phone || "",
+    age: user.age != null ? String(user.age) : "",
+    genre: user.genre || "",
+    preferred_language: user.preferred_language || "FR",
+  });
+
+  const displayName = [user.prenom, user.nom]
+    .filter(Boolean)
+    .join(" ");
+
+  const isComplete =
+    Boolean(user.prenom?.trim()) &&
+    Boolean(user.nom?.trim()) &&
+    Boolean(user.email?.trim()) &&
+    Boolean(user.phone?.trim());
+
+  function updateField(
+    field: keyof typeof form,
+    value: string,
+  ) {
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  }
+
+  async function saveProfile() {
+    if (saving) return;
+
+    const prenom = form.prenom.trim();
+    const nom = form.nom.trim();
+    const phone = form.phone.trim();
+    const age = form.age.trim();
+
+    if (!prenom || !nom) {
+      setMessage("Le prénom et le nom sont obligatoires.");
+      return;
+    }
+
+    if (!user.email?.trim()) {
+      setMessage(
+        "Votre compte ne possède pas d'adresse e-mail. " +
+        "Contactez GANSEKOU pour compléter cette information."
+      );
+      return;
+    }
+
+    if (!phone) {
+      setMessage("Veuillez renseigner votre numéro de téléphone.");
+      return;
+    }
+
+    // Même format de numéro que celui accepté par le Backend.
+    const digits = phone.replace(/\D/g, "");
+    let normalizedPhone = digits;
+
+    if (normalizedPhone.startsWith("00237")) {
+      normalizedPhone = normalizedPhone.substring(5);
+    } else if (normalizedPhone.startsWith("237")) {
+      normalizedPhone = normalizedPhone.substring(3);
+    } else if (normalizedPhone.startsWith("0")) {
+      normalizedPhone = normalizedPhone.substring(1);
+    }
+
+    if (!/^6\d{8}$/.test(normalizedPhone)) {
+      setMessage(
+        "Numéro invalide. Utilisez un numéro camerounais, " +
+        "par exemple 6XXXXXXXX ou +2376XXXXXXXX."
+      );
+      return;
+    }
+
+    const parsedAge = age ? Number(age) : null;
+
+    if (
+      age &&
+      (!Number.isInteger(parsedAge) ||
+        parsedAge! < 1 ||
+        parsedAge! > 120)
+    ) {
+      setMessage("Veuillez renseigner un âge valide.");
+      return;
+    }
+
+    setSaving(true);
+    setMessage(null);
+
+    try {
+      const updatedUser = await platformService.users.updateMe({
+        prenom,
+        nom,
+        phone: normalizedPhone,
+        age: parsedAge,
+        genre: form.genre || null,
+        preferred_language: form.preferred_language,
+      });
+
+      // Actualiser le compte connecté avec la réponse réelle du Backend.
+      updateUser(updatedUser);
+
+      setForm({
+        prenom: updatedUser.prenom || "",
+        nom: updatedUser.nom || "",
+        phone: updatedUser.phone || "",
+        age:
+          updatedUser.age != null
+            ? String(updatedUser.age)
+            : "",
+        genre: updatedUser.genre || "",
+        preferred_language:
+          updatedUser.preferred_language || "FR",
+      });
+
+      setEditing(false);
+
+      setMessage("Votre profil a été mis à jour avec succès.");
+
+      setStoredLanguage(
+        updatedUser.preferred_language === "EN"
+          ? "EN"
+          : "FR"
+      );
+
+      notifyGansekou({
+        kind: "success",
+        title: "Profil mis à jour",
+        message: "Vos informations personnelles ont été enregistrées.",
+      });
+    } catch (error) {
+      const errorMessage =
+        error instanceof ApiError
+          ? error.message
+          : "Impossible d'enregistrer votre profil.";
+
+      setMessage(errorMessage);
+
+      notifyGansekou({
+        kind: "error",
+        title: "Erreur",
+        message: errorMessage,
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function cancelEditing() {
+    setForm({
+      prenom: user.prenom || "",
+      nom: user.nom || "",
+      phone: user.phone || "",
+      age: user.age != null ? String(user.age) : "",
+      genre: user.genre || "",
+      preferred_language: user.preferred_language || "FR",
+    });
+
+    setEditing(false);
+    setMessage(null);
+  }
+
+  function InfoItem({
+    label,
+    value,
+  }: {
+    label: string;
+    value?: string | number | null;
+  }) {
+    return (
+      <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+        <p className="text-xs font-black uppercase tracking-wider text-slate-400">
+          {label}
+        </p>
+        <p className="mt-2 break-words font-bold text-[#071d3a]">
+          {value !== null && value !== undefined && String(value).trim()
+            ? value
+            : "Non renseigné"}
+        </p>
+      </div>
+    );
+  }
+
+  function FormField({
+    label,
+    value,
+    onChange,
+    placeholder,
+    type = "text",
+  }: {
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+    placeholder?: string;
+    type?: string;
+  }) {
+    return (
+      <label className="grid gap-2">
+        <span className="text-sm font-black text-[#071d3a]">
+          {label}
+        </span>
+        <input
+          type={type}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 font-semibold text-[#071d3a] outline-none transition focus:border-[#0f5f3a] focus:ring-4 focus:ring-[#0f5f3a]/10"
+        />
+      </label>
+    );
+  }
 
   return (
-    <section className="rounded-[2rem] bg-white p-7 shadow-xl shadow-[#082f1f]/5">
-      <div className="flex flex-wrap items-center gap-4">
-        <UserAvatar name={displayName} src={user.profile_url} size="large" />
-        <div>
-          <h3 className="text-2xl font-black text-[#082f1f]">Profil</h3>
-          <p className="mt-1 text-sm font-bold text-slate-500">{displayName || "Utilisateur Gansekou"}</p>
+    <section className="grid gap-6">
+
+      {/* EN-TÊTE DU PROFIL */}
+      <section className="premium-surface overflow-hidden rounded-[2rem] p-7 text-white shadow-xl">
+        <div className="flex flex-wrap items-center justify-between gap-5">
+
+          <div className="flex items-center gap-5">
+            <UserAvatar
+              name={displayName}
+              src={user.profile_url}
+              size="large"
+            />
+
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.25em] text-[#f6c445]">
+                GANSEKOU • MON ESPACE
+              </p>
+
+              <h2 className="mt-2 text-2xl font-black md:text-3xl">
+                {displayName || "Utilisateur GANSEKOU"}
+              </h2>
+
+              <p className="mt-2 text-sm font-semibold text-white/70">
+                {user.email || "Adresse e-mail non renseignée"}
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-black">
+                  {formatRole(user.role)}
+                </span>
+
+                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-black">
+                  {user.status || "ACTIVE"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMessage(null);
+              setEditing((current) => !current);
+            }}
+            className="rounded-full bg-[#f6c445] px-6 py-3 font-black text-[#071d3a] transition hover:bg-white"
+          >
+            {editing ? "Fermer la modification" : "Modifier mon profil"}
+          </button>
         </div>
-      </div>
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
-        <MetricCard icon={UserRound} label="Nom" value={user.nom} />
-        <MetricCard icon={UserRound} label="Prenom" value={user.prenom} />
-        <MetricCard icon={Mail} label="Email" value={user.email || "-"} />
-        <MetricCard icon={ShieldCheck} label="Role" value={formatRole(user.role)} />
-      </div>
+      </section>
+
+      {/* ÉTAT DE COMPLÉTION */}
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-black text-[#071d3a]">
+              Complétude de votre profil
+            </h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Renseignez vos coordonnées pour faciliter vos achats et paiements.
+            </p>
+          </div>
+
+          <span
+            className={`rounded-full px-4 py-2 text-xs font-black ${
+              isComplete
+                ? "bg-green-100 text-green-800"
+                : "bg-amber-100 text-amber-800"
+            }`}
+          >
+            {isComplete ? "Profil complété" : "Informations à compléter"}
+          </span>
+        </div>
+
+        {!isComplete && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="mt-4 rounded-xl bg-[#0f5f3a] px-5 py-3 text-sm font-black text-white"
+          >
+            Compléter mes informations
+          </button>
+        )}
+      </section>
+
+      {/* FORMULAIRE DE MODIFICATION */}
+      {editing && (
+        <section className="rounded-[2rem] border border-[#0f5f3a]/15 bg-white p-6 shadow-xl md:p-8">
+
+          <div className="mb-6">
+            <p className="text-xs font-black uppercase tracking-widest text-[#0f5f3a]">
+              PARAMÈTRES PERSONNELS
+            </p>
+
+            <h3 className="mt-2 text-2xl font-black text-[#071d3a]">
+              Modifier mes informations
+            </h3>
+
+            <p className="mt-2 text-sm text-slate-500">
+              Ces informations sont enregistrées dans votre compte GANSEKOU.
+            </p>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+
+            <FormField
+              label="Prénom"
+              value={form.prenom}
+              onChange={(value) => updateField("prenom", value)}
+              placeholder="Votre prénom"
+            />
+
+            <FormField
+              label="Nom"
+              value={form.nom}
+              onChange={(value) => updateField("nom", value)}
+              placeholder="Votre nom"
+            />
+
+            <FormField
+              label="Numéro de téléphone"
+              value={form.phone}
+              onChange={(value) => updateField("phone", value)}
+              placeholder="+237 6XXXXXXXX"
+            />
+
+            <FormField
+              label="Âge"
+              value={form.age}
+              onChange={(value) => updateField("age", value)}
+              placeholder="Votre âge"
+              type="number"
+            />
+
+            <label className="grid gap-2">
+              <span className="text-sm font-black text-[#071d3a]">
+                Genre
+              </span>
+
+              <select
+                value={form.genre}
+                onChange={(event) =>
+                  updateField("genre", event.target.value)
+                }
+                className="rounded-2xl border border-slate-200 bg-white px-4 py-3 font-semibold outline-none focus:border-[#0f5f3a]"
+              >
+                <option value="">Non renseigné</option>
+                <option value="M">Masculin</option>
+                <option value="F">Féminin</option>
+              </select>
+            </label>
+
+            <label className="grid gap-2">
+              <span className="text-sm font-black text-[#071d3a]">
+                Langue préférée
+              </span>
+
+              <select
+                value={form.preferred_language}
+                onChange={(event) =>
+                  updateField(
+                    "preferred_language",
+                    event.target.value
+                  )
+                }
+                className="rounded-2xl border border-slate-200 bg-white px-4 py-3 font-semibold outline-none focus:border-[#0f5f3a]"
+              >
+                <option value="FR">Français</option>
+                <option value="EN">English</option>
+              </select>
+            </label>
+
+            {/* L'EMAIL EST AFFICHÉ MAIS NON MODIFIABLE PAR CET ENDPOINT */}
+            <div className="md:col-span-2">
+              <label className="grid gap-2">
+                <span className="text-sm font-black text-[#071d3a]">
+                  Adresse e-mail du compte
+                </span>
+
+                <input
+                  value={user.email || ""}
+                  readOnly
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-100 px-4 py-3 font-semibold text-slate-500"
+                />
+              </label>
+
+              <p className="mt-2 text-xs text-slate-500">
+                Cette adresse est associée à votre compte GANSEKOU.
+                Elle ne peut pas être modifiée depuis ce formulaire.
+              </p>
+            </div>
+          </div>
+
+          {message && (
+            <p className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-800">
+              {message}
+            </p>
+          )}
+
+          <div className="mt-7 flex flex-wrap gap-3">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={saveProfile}
+              className="rounded-full bg-[#0f5f3a] px-7 py-3 font-black text-white disabled:opacity-50"
+            >
+              {saving ? "Enregistrement..." : "Enregistrer mes informations"}
+            </button>
+
+            <button
+              type="button"
+              disabled={saving}
+              onClick={cancelEditing}
+              className="rounded-full border border-slate-200 px-7 py-3 font-black text-slate-600 disabled:opacity-50"
+            >
+              Annuler
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* INFORMATIONS PERSONNELLES */}
+      <section className="rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm md:p-8">
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-xl font-black text-[#071d3a]">
+              Informations personnelles
+            </h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Identité et coordonnées de votre compte.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="text-sm font-black text-[#0f5f3a]"
+          >
+            Modifier
+          </button>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <InfoItem label="Prénom" value={user.prenom} />
+          <InfoItem label="Nom" value={user.nom} />
+          <InfoItem label="Adresse e-mail" value={user.email} />
+          <InfoItem label="Téléphone" value={user.phone} />
+          <InfoItem label="Âge" value={user.age} />
+          <InfoItem label="Genre" value={user.genre} />
+          <InfoItem
+            label="Langue préférée"
+            value={
+              user.preferred_language === "EN"
+                ? "English"
+                : "Français"
+            }
+          />
+        </div>
+      </section>
+
+      {/* INFORMATIONS DU COMPTE */}
+      <section className="rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm md:p-8">
+        <h3 className="text-xl font-black text-[#071d3a]">
+          Informations du compte
+        </h3>
+
+        <p className="mt-1 text-sm text-slate-500">
+          Informations enregistrées par le système GANSEKOU.
+        </p>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <InfoItem label="Identifiant utilisateur" value={user.id} />
+          <InfoItem label="Rôle" value={formatRole(user.role)} />
+          <InfoItem label="Statut du compte" value={user.status} />
+          <InfoItem label="Niveau scolaire (référence)" value={user.level_id} />
+          <InfoItem label="Établissement (référence)" value={user.school_id} />
+          <InfoItem label="Adresse (référence)" value={user.address_id} />
+        </div>
+      </section>
+
+      {message && !editing && (
+        <p className="rounded-2xl bg-green-50 p-4 text-sm font-bold text-green-800">
+          {message}
+        </p>
+      )}
     </section>
   );
 }
+
 
 function ProfileSettings({ user, reload }: { user: User; reload: () => Promise<void> }) {
   const { language, t } = useI18n(user);
