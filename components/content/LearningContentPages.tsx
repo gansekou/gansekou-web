@@ -1097,30 +1097,38 @@ function LearningContentDetail({
     content.has_access !== true;
 
   async function buyBook() {
-    try {
-      const order = await platformService.payments.createChariowBook({
+  // Vérification obligatoire avant d'utiliser content.id
+  if (!content) {
+    window.alert("Livre introuvable.");
+    return;
+  }
+
+  try {
+    const order =
+      await platformService.payments.createChariowBook({
         content_id: content.id,
       });
 
-      if (!order.checkout_url) {
-        throw new Error(
-          "Le lien de paiement Chariow n'a pas été retourné."
-        );
-      }
-
-      window.location.assign(order.checkout_url);
-    } catch (error) {
-      console.error(
-        "[GANSEKOU] Impossible de créer l'achat du livre",
-        error
-      );
-      window.alert(
-        error instanceof Error
-          ? error.message
-          : "Impossible de démarrer l'achat du livre."
+    if (!order.checkout_url) {
+      throw new Error(
+        "Le lien de paiement Chariow n'a pas été retourné."
       );
     }
+
+    window.location.assign(order.checkout_url);
+  } catch (error) {
+    console.error(
+      "[GANSEKOU] Impossible de créer l'achat du livre",
+      error
+    );
+
+    window.alert(
+      error instanceof Error
+        ? error.message
+        : "Impossible de démarrer l'achat du livre."
+    );
   }
+}
 
   const similar = detailData.related.filter(
     (item) => {
