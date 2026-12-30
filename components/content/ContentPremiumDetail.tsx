@@ -78,6 +78,11 @@ export function ContentPremiumDetail({
   if (!current) return <EmptyState title={t("content.notFound")} message={t("content.notFound")} />;
 
   const activeContent = current;
+  const isPaidBook =
+    activeContent.content_type?.toUpperCase() === "LIVRE" &&
+    Number(activeContent.price_xaf || 0) > 0;
+  const canReadContent =
+    !isPaidBook || activeContent.has_access === true;
   const translation = translations[0];
   const title = translation?.title || activeContent.title || `${activeContent.content_type} ${activeContent.id.slice(0, 8)}`;
   const description = translation?.description || activeContent.description || "";
@@ -87,6 +92,9 @@ export function ContentPremiumDetail({
     setError(null);
     try {
       if (kind === "view") {
+        if (!canReadContent) {
+          throw new Error("Vous devez acheter ce livre pour y accéder.");
+        }
         await platformService.contents.view(activeContent.id);
       }
       if (kind === "download") {
@@ -138,7 +146,16 @@ export function ContentPremiumDetail({
             <div className="mt-4 flex flex-wrap gap-2"><StatusBadge status={activeContent.status} t={t} />{activeContent.is_premium && <span className="rounded-full bg-[#f6c445] px-3 py-1 text-xs font-black text-[#071d3a]">Premium</span>}</div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => action("view")} className="ds-button-premium">{t("content.read")}</button>
+            {canReadContent ? (
+              <button onClick={() => action("view")} className="ds-button-premium">{t("content.read")}</button>
+            ) : (
+              <span
+                role="status"
+                className="rounded-full bg-amber-100 px-5 py-3 font-black text-amber-900"
+              >
+                Achat du livre requis
+              </span>
+            )}
             {!isStudentRole(user) &&
               getContentMainUrl(activeContent) && (
                 <button
@@ -183,7 +200,21 @@ export function ContentPremiumDetail({
         </section>
       )}
 
-      <ContentMediaViewer content={activeContent} t={t} />
+      {canReadContent ? (
+        <ContentMediaViewer content={activeContent} t={t} />
+      ) : (
+        <section
+          role="alert"
+          className="rounded-2xl border border-amber-200 bg-amber-50 p-6"
+        >
+          <p className="text-lg font-black text-amber-900">
+            Ce livre est payant.
+          </p>
+          <p className="mt-2 text-sm font-semibold text-amber-800">
+            L'achat est nécessaire pour afficher le texte et ouvrir le lecteur.
+          </p>
+        </section>
+      )}
 
       <section className="grid gap-4 md:grid-cols-4">
         <Info label={t("common.subject")} value={subjectById.get(activeContent.subject_id)?.name_fr || "-"} />
