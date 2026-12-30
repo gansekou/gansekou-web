@@ -1115,6 +1115,45 @@ function LearningContentDetail({
         })
       : undefined;
 
+  
+  // Protection identique à GANSEKOU Mobile.
+  const isPaidBook =
+    content.content_type === "LIVRE" &&
+    Number(content.price_xaf || 0) > 0;
+
+  // Un livre payant sans confirmation explicite
+  // d'accès ne doit jamais afficher son lecteur.
+  if (isPaidBook && content.has_access !== true) {
+    return (
+      <section className="grid gap-5">
+        <section className="rounded-2xl bg-[#071d3a] p-6 text-white">
+          <p className="text-xs font-black uppercase tracking-widest text-[#f6c445]">
+            LIVRE PAYANT
+          </p>
+
+          <h2 className="mt-3 text-2xl font-black">
+            {title}
+          </h2>
+
+          <p className="mt-2 text-white/70">
+            {description}
+          </p>
+
+          <p className="mt-5 text-3xl font-black text-[#f6c445]">
+            {Number(content.price_xaf).toLocaleString("fr-FR")} FCFA
+          </p>
+        </section>
+
+        <BookPurchasePanel
+          contentId={content.id}
+          price={Number(content.price_xaf)}
+          reload={reload}
+        />
+      </section>
+    );
+  }
+
+
   return (
     <section className="grid gap-5">
       <section className="rounded-[2rem] bg-[#071d3a] p-7 text-white shadow-2xl shadow-[#071d3a]/20">
