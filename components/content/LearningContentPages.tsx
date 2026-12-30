@@ -815,14 +815,19 @@ function LearningContentCatalog({
                   <button
                     type="button"
                     onClick={() => {
-                      if (
-                        item.is_premium &&
-                        isStudentRole(user) &&
-                        !user.is_premium
-                      ) {
-                        router.push("/premium");
-                        return;
-                      }
+                      const isPaidBook =
+                          item.content_type === "LIVRE" &&
+                          Number(item.price_xaf || 0) > 0;
+                        
+                        if (
+                          item.is_premium &&
+                          !isPaidBook &&
+                          isStudentRole(user) &&
+                          !user.is_premium
+                        ) {
+                          router.push("/premium");
+                          return;
+                        }
 
                       router.push(
                         settings.basePath +
@@ -936,14 +941,18 @@ function LearningContentDetail({
       return;
     }
 
+    const isPaidBook =
+      content.content_type === "LIVRE" &&
+      Number(content.price_xaf || 0) > 0;
+    
     if (
       content.is_premium &&
+      !isPaidBook &&
       isStudentRole(user) &&
       !user.is_premium
     ) {
       return;
     }
-
     let cancelled = false;
 
     async function loadDetails() {
@@ -1033,8 +1042,13 @@ function LearningContentDetail({
     );
   }
 
+  const isPaidBook =
+    content.content_type === "LIVRE" &&
+    Number(content.price_xaf || 0) > 0;
+  
   if (
     content.is_premium &&
+    !isPaidBook &&
     isStudentRole(user) &&
     !user.is_premium
   ) {
@@ -1223,10 +1237,29 @@ function LearningContentDetail({
         </section>
       ) : null}
 
-      <ContentMediaViewer
-        content={content}
-        t={t}
-      />
+      {kind === "books" &&
+      Number(content.price_xaf || 0) > 0 &&
+      content.has_access === false ? (
+        <BookPurchasePanel
+          contentId={content.id}
+          price={Number(content.price_xaf)}
+          reload={reload}
+        />
+      ) : content.has_access !== false ? (
+        <ContentMediaViewer
+          content={content}
+          t={t}
+        />
+      ) : (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
+          <h3 className="font-black text-[#071d3a]">
+            Livre protégé
+          </h3>
+          <p className="mt-2 text-sm text-slate-600">
+            Achetez ce livre pour accéder à sa lecture.
+          </p>
+        </section>
+      )}
 
       {kind !== "courses" &&
       recommendedCourse ? (
@@ -1531,3 +1564,166 @@ function readExamType(
     match?.[1]?.trim() || ""
   );
 }
+
+
+function BookPurchasePanel({
+  contentId,
+  price,
+  reload,
+}: {
+  contentId: string;
+  price: number;
+  reload: () => Promise<void>;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function buyBook() {
+    if (loading || checking) return;
+
+    setLoading(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const order =
+        await platformService.payments.createChariowBook({
+          content_id: contentId,
+        });
+
+      if (!order.checkout_url || !order.order_id) {
+        throw new Error("Lien de paiement Chariow indisponible.");
+      }
+
+      sessionStorage.setItem(
+        `gansekou_book_order_${contentId}`,
+        order.order_id
+      );
+
+      window.location.assign(order.checkout_url);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Impossible de démarrer le paiement."
+      );
+      setLoading(false);
+    }
+  }
+
+  async function verifyPayment() {
+    const orderId = sessionStorage.getItem(
+      `gansekou_book_order_${contentId}`
+    );
+
+    if (!orderId) {
+      setError("Aucune commande en attente n'a été retrouvée.");
+      return;
+    }
+
+    setChecking(true);
+    setError("");
+    setMessage("Vérification du paiement...");
+
+    try {
+      const order =
+        await platformService.payments.chariowOrder(orderId);
+
+      if (order.status === "PAID") {
+        sessionStorage.removeItem(
+          `gansekou_book_order_${contentId}`
+        );
+
+        await reload();
+
+        setMessage("Paiement confirmé. Votre livre est débloqué.");
+      } else if (
+        order.status === "FAILED" ||
+        order.status === "CANCELLED"
+      ) {
+        sessionStorage.removeItem(
+          `gansekou_book_order_${contentId}`
+        );
+
+        setError("Le paiement a échoué ou la commande a été annulée.");
+      } else {
+        setMessage(
+          "Paiement en attente. Réessayez dans quelques instants."
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Impossible de vérifier le paiement."
+      );
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  const hasPendingOrder =
+    typeof window !== "undefined" &&
+    Boolean(
+      sessionStorage.getItem(
+        `gansekou_book_order_${contentId}`
+      )
+    );
+
+  return (
+    <section className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-lg">
+      <p className="text-xs font-black uppercase tracking-wider text-slate-400">
+        Prix du livre
+      </p>
+
+      <p className="mt-2 text-2xl font-black text-[#0f5f3a]">
+        {price.toLocaleString("fr-FR")} FCFA
+      </p>
+
+      <p className="mt-2 text-sm text-slate-500">
+        Achetez ce livre pour le consulter directement sur GANSEKOU.
+      </p>
+
+      <div className="mt-5 flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={() => void buyBook()}
+          disabled={loading || checking}
+          className="rounded-xl bg-[#0f5f3a] px-5 py-3 text-sm font-black text-white disabled:opacity-60"
+        >
+          {loading ? "Préparation..." : "Acheter ce livre"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void verifyPayment()}
+          disabled={loading || checking}
+          className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-[#071d3a] disabled:opacity-60"
+        >
+          {checking ? "Vérification..." : "J'ai déjà payé"}
+        </button>
+      </div>
+
+      {hasPendingOrder && (
+        <p className="mt-3 text-xs font-semibold text-amber-700">
+          Une commande est en attente de confirmation.
+        </p>
+      )}
+
+      {message && (
+        <p className="mt-3 text-sm font-semibold text-emerald-700">
+          {message}
+        </p>
+      )}
+
+      {error && (
+        <p className="mt-3 text-sm font-semibold text-red-600">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
